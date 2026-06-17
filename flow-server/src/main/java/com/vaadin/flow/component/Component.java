@@ -15,10 +15,28 @@
  */
 package com.vaadin.flow.component;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.Serial;
+import java.io.Serializable;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
 import com.vaadin.flow.component.internal.ComponentMetaData;
 import com.vaadin.flow.component.internal.ComponentTracker;
 import com.vaadin.flow.component.template.Id;
-import com.vaadin.flow.dom.*;
+import com.vaadin.flow.dom.DomListenerRegistration;
+import com.vaadin.flow.dom.Element;
+import com.vaadin.flow.dom.ElementUtil;
+import com.vaadin.flow.dom.PropertyChangeListener;
+import com.vaadin.flow.dom.ShadowRoot;
+import com.vaadin.flow.dom.SignalBinding;
 import com.vaadin.flow.i18n.I18NProvider;
 import com.vaadin.flow.internal.AnnotationReader;
 import com.vaadin.flow.internal.CurrentInstance;
@@ -28,10 +46,6 @@ import com.vaadin.flow.server.Attributes;
 import com.vaadin.flow.shared.Registration;
 import com.vaadin.flow.signals.BindingActiveException;
 import com.vaadin.flow.signals.Signal;
-
-import java.io.*;
-import java.util.*;
-import java.util.stream.Stream;
 
 /**
  * A Component is a higher level abstraction of an {@link Element} or a
@@ -58,7 +72,7 @@ public abstract class Component
         private boolean mapElementToComponent = false;
 
         public MapToExistingElement(Element element,
-                                    boolean mapElementToComponent) {
+                boolean mapElementToComponent) {
             this.element = element;
             this.mapElementToComponent = mapElementToComponent;
         }
@@ -87,6 +101,8 @@ public abstract class Component
     private ComponentEventBus eventBus = null;
 
     private final boolean templateMapped;
+
+    private final Map<Class<? extends Modifier>, Modifier> modifiers = new HashMap<>();
 
     /**
      * Creates a component instance with an element created based on the
@@ -132,7 +148,8 @@ public abstract class Component
      * {@link #setElement(Component, Element)} before {@link #getElement()} is
      * used.
      *
-     * @param element the root element for the component
+     * @param element
+     *            the root element for the component
      */
     protected Component(Element element) {
         ComponentTracker.trackCreate(this);
@@ -235,13 +252,15 @@ public abstract class Component
      * Typically you do not want to call this method but define the element
      * through {@link #Component(Element)} instead.
      *
-     * @param element               the root element of the component
-     * @param mapElementToComponent <code>true</code> to map the element to the component in
-     *                              addition to mapping the component to the element,
-     *                              <code>false</code> to only map the component to the element
+     * @param element
+     *            the root element of the component
+     * @param mapElementToComponent
+     *            <code>true</code> to map the element to the component in
+     *            addition to mapping the component to the element,
+     *            <code>false</code> to only map the component to the element
      */
     private static void setElement(Component component, Element element,
-                                   boolean mapElementToComponent) {
+            boolean mapElementToComponent) {
         if (component.element != null) {
             throw new IllegalStateException("Element has already been set");
         }
@@ -265,8 +284,10 @@ public abstract class Component
      * Typically you do not want to call this method but define the element
      * through {@link #Component(Element)} instead.
      *
-     * @param component the component to set the root element to
-     * @param element   the root element of the component
+     * @param component
+     *            the component to set the root element to
+     * @param element
+     *            the root element of the component
      */
     protected static void setElement(Component component, Element element) {
         setElement(component, element, true);
@@ -278,7 +299,7 @@ public abstract class Component
      * A component can only have one parent.
      *
      * @return an optional parent component, or an empty optional if the
-     * component is not attached to a parent
+     *         component is not attached to a parent
      */
     public Optional<Component> getParent() {
 
@@ -315,8 +336,9 @@ public abstract class Component
      * children added from the server side and will not return any children
      * declared in the template file.
      *
-     * @return the child components of this component
      * @see Id
+     *
+     * @return the child components of this component
      */
     public Stream<Component> getChildren() {
         return ComponentUtil.getChildren(this);
@@ -339,9 +361,12 @@ public abstract class Component
     /**
      * Adds a listener for an event of the given type.
      *
-     * @param <T>       the component event type
-     * @param eventType the component event type, not <code>null</code>
-     * @param listener  the listener to add, not <code>null</code>
+     * @param <T>
+     *            the component event type
+     * @param eventType
+     *            the component event type, not <code>null</code>
+     * @param listener
+     *            the listener to add, not <code>null</code>
      * @return a handle that can be used for removing the listener
      */
     protected <T extends ComponentEvent<?>> Registration addListener(
@@ -353,9 +378,10 @@ public abstract class Component
      * Checks if there is at least one listener registered for the given event
      * type for this component.
      *
-     * @param eventType the component event type
+     * @param eventType
+     *            the component event type
      * @return <code>true</code> if at least one listener is registered,
-     * <code>false</code> otherwise
+     *         <code>false</code> otherwise
      */
     @SuppressWarnings("rawtypes")
     protected boolean hasListener(Class<? extends ComponentEvent> eventType) {
@@ -365,9 +391,10 @@ public abstract class Component
     /**
      * Returns all listeners that match or extend the given event type.
      *
-     * @param eventType the component event type
+     * @param eventType
+     *            the component event type
      * @return A collection with all registered listeners for a given event
-     * type. Empty if no listeners are found.
+     *         type. Empty if no listeners are found.
      */
     protected Collection<?> getListeners(
             Class<? extends ComponentEvent> eventType) {
@@ -378,8 +405,10 @@ public abstract class Component
     /**
      * Dispatches the event to all listeners registered for the event type.
      *
-     * @param componentEvent the event to fire
      * @see ComponentUtil#fireEvent(Component, ComponentEvent)
+     *
+     * @param componentEvent
+     *            the event to fire
      */
     protected void fireEvent(ComponentEvent<?> componentEvent) {
         if (hasListener(componentEvent.getClass())) {
@@ -391,7 +420,7 @@ public abstract class Component
      * Gets the UI this component is attached to.
      *
      * @return an optional UI component, or an empty optional if this component
-     * is not attached to a UI
+     *         is not attached to a UI
      */
     public Optional<UI> getUI() {
         Optional<Component> parent = getParent();
@@ -410,8 +439,9 @@ public abstract class Component
      * various APIs to identify the element, and it should be unique on the
      * page.
      *
-     * @param id the id to set, or <code>""</code> to remove any previously set
-     *           id
+     * @param id
+     *            the id to set, or <code>""</code> to remove any previously set
+     *            id
      */
     public void setId(String id) {
         set(idDescriptor, id);
@@ -420,8 +450,9 @@ public abstract class Component
     /**
      * Gets the id of the root element of this component.
      *
-     * @return the id, or and empty optional if no id has been set
      * @see #setId(String)
+     *
+     * @return the id, or and empty optional if no id has been set
      */
     public Optional<String> getId() {
         return get(idDescriptor);
@@ -432,8 +463,10 @@ public abstract class Component
      * component. This attribute is used by testing frameworks such as
      * Playwright to locate elements in the DOM.
      *
-     * @param testId the test id to set, or <code>null</code> to remove any
-     *               previously set test id
+     * @param testId
+     *            the test id to set, or <code>null</code> to remove any
+     *            previously set test id
+     *
      * @since 25.1
      */
     public void setTestId(String testId) {
@@ -448,8 +481,10 @@ public abstract class Component
      * Gets the {@code data-testid} attribute of the root element of this
      * component.
      *
-     * @return the test id, or {@code null} if no test id has been set
      * @see #setTestId(String)
+     *
+     * @return the test id, or {@code null} if no test id has been set
+     *
      * @since 25.1
      */
     public String getTestId() {
@@ -463,7 +498,8 @@ public abstract class Component
      * component. Make sure to call <code>super.onAttach</code> when overriding
      * this method.
      *
-     * @param attachEvent the attach event
+     * @param attachEvent
+     *            the attach event
      */
     protected void onAttach(AttachEvent attachEvent) {
         // NOOP by default
@@ -478,7 +514,8 @@ public abstract class Component
      * Make sure to call <code>super.onDetach</code> when overriding this
      * method.
      *
-     * @param detachEvent the detach event
+     * @param detachEvent
+     *            the detach event
      */
     protected void onDetach(DetachEvent detachEvent) {
         // NOOP by default
@@ -500,10 +537,14 @@ public abstract class Component
     /**
      * Sets the value of the given component property.
      *
-     * @param <T>        type of the value to set
-     * @param descriptor the descriptor for the property to set, not <code>null</code>
-     * @param value      the new property value to set
      * @see PropertyDescriptor
+     *
+     * @param <T>
+     *            type of the value to set
+     * @param descriptor
+     *            the descriptor for the property to set, not <code>null</code>
+     * @param value
+     *            the new property value to set
      */
     protected <T> void set(PropertyDescriptor<T, ?> descriptor, T value) {
         assert descriptor != null;
@@ -514,10 +555,13 @@ public abstract class Component
     /**
      * Gets the value of the given component property.
      *
-     * @param <T>        type of the value to get
-     * @param descriptor the descriptor for the property to set, not <code>null</code>
-     * @return the property value
      * @see PropertyDescriptor
+     *
+     * @param <T>
+     *            type of the value to get
+     * @param descriptor
+     *            the descriptor for the property to set, not <code>null</code>
+     * @return the property value
      */
     protected <T> T get(PropertyDescriptor<?, T> descriptor) {
         assert descriptor != null;
@@ -540,14 +584,18 @@ public abstract class Component
      * Note that only one {@link Component} can be mapped to any given
      * {@link Element}.
      *
-     * @param <T>           the component type to create
-     * @param element       the element to wrap
-     * @param componentType the component type
-     * @return the component instance connected to the given element
      * @see Element#as(Class)
+     *
+     * @param <T>
+     *            the component type to create
+     * @param element
+     *            the element to wrap
+     * @param componentType
+     *            the component type
+     * @return the component instance connected to the given element
      */
     public static <T extends Component> T from(Element element,
-                                               Class<T> componentType) {
+            Class<T> componentType) {
         return ComponentUtil.componentFromElement(element, componentType, true);
     }
 
@@ -573,7 +621,7 @@ public abstract class Component
      * component.bindVisible(signal);
      * signal.set(false); // The component is set hidden
      * </pre>
-     * <p>
+     *
      * or with the multiple boolean conditions:
      *
      * <pre>
@@ -586,8 +634,10 @@ public abstract class Component
      *         &amp;&amp; visaTypeSignal.get() == VisaType.H1B);
      * </pre>
      *
-     * @param visibleSignal the signal to bind, not <code>null</code>
-     * @throws BindingActiveException thrown when there is already an existing binding
+     * @param visibleSignal
+     *            the signal to bind, not <code>null</code>
+     * @throws BindingActiveException
+     *             thrown when there is already an existing binding
      * @see #setVisible(boolean)
      */
     public SignalBinding<Boolean> bindVisible(Signal<Boolean> visibleSignal) {
@@ -606,7 +656,8 @@ public abstract class Component
      * discarded while the component is invisible, and are not transmitted to
      * the server when the component is made visible.
      *
-     * @param visible the component visibility value
+     * @param visible
+     *            the component visibility value
      */
     public void setVisible(boolean visible) {
         getElement().setVisible(visible);
@@ -627,7 +678,8 @@ public abstract class Component
      * By default this sets or removes the 'disabled' attribute from the
      * element. This can be overridden to have custom handling.
      *
-     * @param enabled the new enabled state of the component
+     * @param enabled
+     *            the new enabled state of the component
      */
     public void onEnabledStateChanged(boolean enabled) {
         // If the node has feature ElementData, then we know that the state
@@ -642,7 +694,7 @@ public abstract class Component
      * mapped by an {@link Id} annotation), or if it was created directly.
      *
      * @return <code>true</code> when it was mapped inside a template,
-     * <code>false</code> otherwise
+     *         <code>false</code> otherwise
      */
     protected boolean isTemplateMapped() {
         return templateMapped;
@@ -655,11 +707,14 @@ public abstract class Component
      * available or no translation for the {@code key} it returns an exception
      * string e.g. '!{key}!'.
      *
-     * @param key    translation key
-     * @param params parameters used in translation string
-     * @return translation for key if found (implementation should not return
-     * null)
      * @see #getLocale()
+     *
+     * @param key
+     *            translation key
+     * @param params
+     *            parameters used in translation string
+     * @return translation for key if found (implementation should not return
+     *         null)
      */
     public String getTranslation(String key, Object... params) {
         final Optional<I18NProvider> i18NProvider = LocaleUtil
@@ -677,11 +732,14 @@ public abstract class Component
      * available or no translation for the {@code key} it returns an exception
      * string e.g. '!{key}!'.
      *
-     * @param key    translation key
-     * @param params parameters used in translation string
-     * @return translation for key if found (implementation should not return
-     * null)
      * @see #getLocale()
+     *
+     * @param key
+     *            translation key
+     * @param params
+     *            parameters used in translation string
+     * @return translation for key if found (implementation should not return
+     *         null)
      */
     public String getTranslation(Object key, Object... params) {
         final Optional<I18NProvider> i18NProvider = LocaleUtil
@@ -706,12 +764,15 @@ public abstract class Component
      * receive deprecation warnings rather than encountering subtle runtime
      * problems.
      *
-     * @param key    translation key
-     * @param locale locale to use
-     * @param params parameters used in translation string
+     * @param key
+     *            translation key
+     * @param locale
+     *            locale to use
+     * @param params
+     *            parameters used in translation string
      * @return translation for key if found
      * @deprecated Use {@link #getTranslation(Locale, String, Object...)}
-     * instead
+     *             instead
      */
     @Deprecated
     public String getTranslation(String key, Locale locale, Object... params) {
@@ -732,12 +793,15 @@ public abstract class Component
      * receive deprecation warnings rather than encountering subtle runtime
      * problems.
      *
-     * @param key    translation key
-     * @param locale locale to use
-     * @param params parameters used in translation string
+     * @param key
+     *            translation key
+     * @param locale
+     *            locale to use
+     * @param params
+     *            parameters used in translation string
      * @return translation for key if found
      * @deprecated Use {@link #getTranslation(Locale, String, Object...)}
-     * instead
+     *             instead
      */
     @Deprecated
     public String getTranslation(Object key, Locale locale, Object... params) {
@@ -751,9 +815,12 @@ public abstract class Component
      * available or no translation for the {@code key} it returns an exception
      * string e.g. '!{key}!'.
      *
-     * @param locale locale to use
-     * @param key    translation key
-     * @param params parameters used in translation string
+     * @param locale
+     *            locale to use
+     * @param key
+     *            translation key
+     * @param params
+     *            parameters used in translation string
      * @return translation for key if found
      */
     public String getTranslation(Locale locale, String key, Object... params) {
@@ -769,9 +836,12 @@ public abstract class Component
      * available or no translation for the {@code key} it returns an exception
      * string e.g. '!{key}!'.
      *
-     * @param locale locale to use
-     * @param key    translation key
-     * @param params parameters used in translation string
+     * @param locale
+     *            locale to use
+     * @param key
+     *            translation key
+     * @param params
+     *            parameters used in translation string
      * @return translation for key if found
      */
     public String getTranslation(Locale locale, Object key, Object... params) {
@@ -820,7 +890,8 @@ public abstract class Component
      *         ScrollIntoViewOption.Inline.CENTER);
      * </pre>
      *
-     * @param options zero or more scroll options
+     * @param options
+     *            zero or more scroll options
      */
     public void scrollIntoView(ScrollIntoViewOption... options) {
         getElement().scrollIntoView(options);
@@ -830,8 +901,9 @@ public abstract class Component
      * Scrolls the current component into the visible area of the browser
      * window.
      *
-     * @param scrollOptions options to define the scrolling behavior
      * @deprecated Use {@link #scrollIntoView(ScrollIntoViewOption...)} instead
+     * @param scrollOptions
+     *            options to define the scrolling behavior
      */
     @Deprecated(since = "25.0", forRemoval = true)
     public void scrollIntoView(ScrollOptions scrollOptions) {
@@ -842,10 +914,12 @@ public abstract class Component
      * Traverses the component tree up and returns the first ancestor component
      * that matches the given type.
      *
-     * @param componentType the class of the ancestor component to search for
-     * @param <T>           the type of the ancestor component to return
+     * @param componentType
+     *            the class of the ancestor component to search for
      * @return The first ancestor that can be assigned to the given class. Null
-     * if no ancestor with the correct type could be found.
+     *         if no ancestor with the correct type could be found.
+     * @param <T>
+     *            the type of the ancestor component to return
      */
     public <T> T findAncestor(Class<T> componentType) {
         Optional<Component> optionalParent = getParent();
@@ -903,25 +977,66 @@ public abstract class Component
         }
     }
 
-    private final Map<Class<? extends Modifier>, Modifier> modifiers = new HashMap<>();
-
+    /**
+     * Replaces all modifiers applied to this component with the given
+     * modifiers.
+     * <p>
+     * Any modifiers that were previously applied are first removed, and then
+     * the given modifiers are applied. At most one modifier of any given type
+     * can be applied at a time; if multiple modifiers of the same type are
+     * passed, the last one wins.
+     *
+     * @param modifiers
+     *            the modifiers to apply, not <code>null</code>
+     */
     public void setModifiers(Modifier... modifiers) {
         this.modifiers.values().forEach(modifier -> modifier.removeFrom(this));
         this.modifiers.clear();
         Stream.of(modifiers).forEach(this::addModifier);
     }
 
+    /**
+     * Applies the given modifier to this component.
+     * <p>
+     * At most one modifier of any given type can be applied at a time. If a
+     * modifier of the same type has already been applied, it is removed before
+     * the given modifier is applied.
+     *
+     * @param modifier
+     *            the modifier to apply, not <code>null</code>
+     */
     public void addModifier(Modifier modifier) {
         var old = modifiers.put(modifier.getClass(), modifier);
         if (old != null) {
             old.removeFrom(this);
         }
+        modifier.applyTo(this);
     }
 
-    public <M extends Modifier> Optional<M> getModifier(Class<M> modifierClass) {
-        return Optional.ofNullable(modifiers.get(modifierClass)).map(modifierClass::cast);
+    /**
+     * Gets the modifier of the given type that is currently applied to this
+     * component, if any.
+     *
+     * @param <M>
+     *            the modifier type
+     * @param modifierClass
+     *            the type of the modifier to get, not <code>null</code>
+     * @return an optional containing the applied modifier of the given type, or
+     *         an empty optional if no such modifier is applied
+     */
+    public <M extends Modifier> Optional<M> getModifier(
+            Class<M> modifierClass) {
+        return Optional.ofNullable(modifiers.get(modifierClass))
+                .map(modifierClass::cast);
     }
 
+    /**
+     * Removes the modifier of the given type from this component, if one is
+     * applied.
+     *
+     * @param modifierClass
+     *            the type of the modifier to remove, not <code>null</code>
+     */
     public void removeModifier(Class<? extends Modifier> modifierClass) {
         var old = modifiers.remove(modifierClass);
         if (old != null) {
