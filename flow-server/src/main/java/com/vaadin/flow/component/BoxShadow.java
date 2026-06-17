@@ -21,13 +21,17 @@ package com.vaadin.flow.component;
  * Use {@link #builder()} to configure the offset, blur, spread, color and inset
  * of the shadow. The configured values are combined into a single CSS
  * {@code box-shadow} value.
+ * <p>
+ * Unlike spacing, the Vaadin base styles do not define a theme-neutral shadow
+ * token, so this modifier does not yet offer a semantic elevation scale; the
+ * values are expressed directly with {@link Size} and a CSS color.
  */
 public class BoxShadow extends Modifier {
 
-    private final String offsetX;
-    private final String offsetY;
-    private final String blur;
-    private final String spread;
+    private final Size offsetX;
+    private final Size offsetY;
+    private final Size blur;
+    private final Size spread;
     private final String color;
     private final boolean inset;
 
@@ -37,19 +41,19 @@ public class BoxShadow extends Modifier {
      * Prefer {@link #builder()} over calling this constructor directly.
      *
      * @param offsetX
-     *            the horizontal offset as a CSS length, not <code>null</code>
+     *            the horizontal offset, not <code>null</code>
      * @param offsetY
-     *            the vertical offset as a CSS length, not <code>null</code>
+     *            the vertical offset, not <code>null</code>
      * @param blur
-     *            the blur radius as a CSS length, not <code>null</code>
+     *            the blur radius, not <code>null</code>
      * @param spread
-     *            the spread radius as a CSS length, not <code>null</code>
+     *            the spread radius, not <code>null</code>
      * @param color
      *            the shadow color as a CSS color value, not <code>null</code>
      * @param inset
      *            <code>true</code> to render the shadow inside the component
      */
-    public BoxShadow(String offsetX, String offsetY, String blur, String spread,
+    public BoxShadow(Size offsetX, Size offsetY, Size blur, Size spread,
             String color, boolean inset) {
         this.offsetX = offsetX;
         this.offsetY = offsetY;
@@ -72,109 +76,73 @@ public class BoxShadow extends Modifier {
      * A builder for configuring and creating {@link BoxShadow} instances.
      */
     public static class Builder {
-        private String offsetX = "0";
-        private String offsetY = "4px";
-        private String blur = "8px";
-        private String spread = "0";
+        private Size offsetX = Size.NONE;
+        private Size offsetY = Size.pixels(4);
+        private Size blur = Size.pixels(8);
+        private Size spread = Size.NONE;
         private String color = "rgba(0, 0, 0, 0.15)";
         private boolean inset = false;
 
         /**
-         * Sets the horizontal offset of the shadow as a CSS length. Defaults to
-         * {@code "0"}.
+         * Sets the horizontal offset of the shadow. Defaults to zero.
          *
          * @param offsetX
          *            the horizontal offset, not <code>null</code>
          * @return this builder
          */
-        public Builder withOffsetX(String offsetX) {
+        public Builder withOffsetX(Size offsetX) {
             this.offsetX = offsetX;
             return this;
         }
 
         /**
-         * Sets the vertical offset of the shadow as a CSS length. Defaults to
-         * {@code "4px"}.
+         * Sets the vertical offset of the shadow. Defaults to {@code 4px}.
          *
          * @param offsetY
          *            the vertical offset, not <code>null</code>
          * @return this builder
          */
-        public Builder withOffsetY(String offsetY) {
+        public Builder withOffsetY(Size offsetY) {
             this.offsetY = offsetY;
             return this;
         }
 
         /**
-         * Sets the offset of the shadow as numeric values with the given unit.
+         * Sets both offsets of the shadow.
          *
          * @param offsetX
-         *            the horizontal offset
+         *            the horizontal offset, not <code>null</code>
          * @param offsetY
-         *            the vertical offset
-         * @param unit
-         *            the unit to use, not <code>null</code>
+         *            the vertical offset, not <code>null</code>
          * @return this builder
          */
-        public Builder withOffset(float offsetX, float offsetY, Unit unit) {
-            this.offsetX = offsetX + unit.toString();
-            this.offsetY = offsetY + unit.toString();
+        public Builder withOffset(Size offsetX, Size offsetY) {
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
             return this;
         }
 
         /**
-         * Sets the blur radius of the shadow as a CSS length. Defaults to
-         * {@code "8px"}.
+         * Sets the blur radius of the shadow. Defaults to {@code 8px}.
          *
          * @param blur
          *            the blur radius, not <code>null</code>
          * @return this builder
          */
-        public Builder withBlur(String blur) {
+        public Builder withBlur(Size blur) {
             this.blur = blur;
             return this;
         }
 
         /**
-         * Sets the blur radius of the shadow as a numeric value with the given
-         * unit.
-         *
-         * @param blur
-         *            the blur radius
-         * @param unit
-         *            the unit to use, not <code>null</code>
-         * @return this builder
-         */
-        public Builder withBlur(float blur, Unit unit) {
-            this.blur = blur + unit.toString();
-            return this;
-        }
-
-        /**
-         * Sets the spread radius of the shadow as a CSS length. Defaults to
-         * {@code "0"}.
+         * Sets the spread radius of the shadow. Defaults to zero.
          *
          * @param spread
          *            the spread radius, not <code>null</code>
          * @return this builder
          */
-        public Builder withSpread(String spread) {
+        public Builder withSpread(Size spread) {
             this.spread = spread;
-            return this;
-        }
-
-        /**
-         * Sets the spread radius of the shadow as a numeric value with the
-         * given unit.
-         *
-         * @param spread
-         *            the spread radius
-         * @param unit
-         *            the unit to use, not <code>null</code>
-         * @return this builder
-         */
-        public Builder withSpread(float spread, Unit unit) {
-            this.spread = spread + unit.toString();
             return this;
         }
 
@@ -217,8 +185,8 @@ public class BoxShadow extends Modifier {
 
     private String getCssShorthand() {
         var prefix = inset ? "inset " : "";
-        return prefix + offsetX + " " + offsetY + " " + blur + " " + spread
-                + " " + color;
+        return prefix + offsetX.toCssValue() + " " + offsetY.toCssValue() + " "
+                + blur.toCssValue() + " " + spread.toCssValue() + " " + color;
     }
 
     @Override

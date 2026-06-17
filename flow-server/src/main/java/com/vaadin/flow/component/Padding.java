@@ -15,38 +15,129 @@
  */
 package com.vaadin.flow.component;
 
-import java.util.Arrays;
-import java.util.EnumSet;
-import java.util.Set;
+import java.util.EnumMap;
+import java.util.Map;
+
+import com.vaadin.flow.dom.Style;
 
 /**
  * A {@link Modifier} that applies padding to one or more edges of a component.
  * <p>
- * Use {@link #builder()} to configure the edges and size of the padding. By
- * default the padding is applied to all four edges.
+ * For common cases use the static shorthands with the semantic {@link Space}
+ * scale, e.g. {@code Padding.all(Space.MEDIUM)} or
+ * {@code Padding.horizontal(Space.LARGE)}. For fine-grained control, including
+ * a different size per edge, use {@link #builder()} with {@link Size} values.
  */
 public class Padding extends Modifier {
 
-    private final Set<Edge> edges;
-    private final String size;
+    private final Map<Edge, Size> sizes;
 
     /**
-     * Creates a new padding with the given edges and size.
+     * Creates a new padding from a map of edges to sizes.
      * <p>
-     * Prefer {@link #builder()} over calling this constructor directly.
+     * Prefer the static shorthands or {@link #builder()} over calling this
+     * constructor directly.
      *
-     * @param edges
-     *            the edges the padding is applied to, not <code>null</code>
-     * @param size
-     *            the padding size as a CSS length, not <code>null</code>
+     * @param sizes
+     *            the size to apply per edge, not <code>null</code>
      */
-    public Padding(Set<Edge> edges, String size) {
-        this.edges = Set.copyOf(edges);
-        this.size = size;
+    public Padding(Map<Edge, Size> sizes) {
+        this.sizes = new EnumMap<>(sizes);
     }
 
     /**
-     * Creates a new builder for configuring padding.
+     * Creates padding applied equally to all four edges.
+     *
+     * @param space
+     *            the spacing scale value
+     * @return the padding
+     */
+    public static Padding all(Space space) {
+        return all(space.asPadding());
+    }
+
+    /**
+     * Creates padding applied equally to all four edges.
+     *
+     * @param size
+     *            the padding size
+     * @return the padding
+     */
+    public static Padding all(Size size) {
+        return builder().withAll(size).build();
+    }
+
+    /**
+     * Creates zero padding on all four edges, e.g. to remove padding inherited
+     * from a theme.
+     *
+     * @return the padding
+     */
+    public static Padding none() {
+        return all(Size.NONE);
+    }
+
+    /**
+     * Creates padding applied to the left and right edges.
+     *
+     * @param space
+     *            the spacing scale value
+     * @return the padding
+     */
+    public static Padding horizontal(Space space) {
+        return horizontal(space.asPadding());
+    }
+
+    /**
+     * Creates padding applied to the left and right edges.
+     *
+     * @param size
+     *            the padding size
+     * @return the padding
+     */
+    public static Padding horizontal(Size size) {
+        return builder().withHorizontal(size).build();
+    }
+
+    /**
+     * Creates padding applied to the top and bottom edges.
+     *
+     * @param space
+     *            the spacing scale value
+     * @return the padding
+     */
+    public static Padding vertical(Space space) {
+        return vertical(space.asPadding());
+    }
+
+    /**
+     * Creates padding applied to the top and bottom edges.
+     *
+     * @param size
+     *            the padding size
+     * @return the padding
+     */
+    public static Padding vertical(Size size) {
+        return builder().withVertical(size).build();
+    }
+
+    /**
+     * Creates padding with separate vertical (top and bottom) and horizontal
+     * (left and right) sizes.
+     *
+     * @param vertical
+     *            the spacing for the top and bottom edges
+     * @param horizontal
+     *            the spacing for the left and right edges
+     * @return the padding
+     */
+    public static Padding symmetric(Space vertical, Space horizontal) {
+        return builder().withVertical(vertical.asPadding())
+                .withHorizontal(horizontal.asPadding()).build();
+    }
+
+    /**
+     * Creates a new builder for configuring padding per edge.
      *
      * @return a new builder
      */
@@ -55,102 +146,129 @@ public class Padding extends Modifier {
     }
 
     /**
-     * The edges of a component that padding can be applied to.
-     */
-    public enum Edge {
-        LEFT, TOP, RIGHT, BOTTOM
-    }
-
-    /**
-     * A builder for configuring and creating {@link Padding} instances.
+     * A builder for configuring and creating {@link Padding} instances with a
+     * size per edge.
      */
     public static class Builder {
-        private final Set<Edge> edges = EnumSet.noneOf(Edge.class);
-        private String size = "var(--lumo-space-m)";
+        private final Map<Edge, Size> sizes = new EnumMap<>(Edge.class);
 
         /**
-         * Sets the edges the padding is applied to. If no edges are configured,
-         * the padding is applied to all four edges.
-         *
-         * @param edges
-         *            the edges to apply the padding to
-         * @return this builder
-         */
-        public Builder withEdges(Edge... edges) {
-            this.edges.addAll(Arrays.asList(edges));
-            return this;
-        }
-
-        /**
-         * Sets the padding size as a CSS length, e.g. {@code "1rem"}. Defaults
-         * to {@code "var(--lumo-space-m)"}.
-         *
-         * @param size
-         *            the padding size, not <code>null</code>
-         * @return this builder
-         */
-        public Builder withSize(String size) {
-            this.size = size;
-            return this;
-        }
-
-        /**
-         * Sets the padding size as a numeric value with the given unit.
+         * Sets the same size on all four edges.
          *
          * @param size
          *            the padding size
-         * @param unit
-         *            the unit to use, not <code>null</code>
          * @return this builder
          */
-        public Builder withSize(float size, Unit unit) {
-            this.size = size + unit.toString();
+        public Builder withAll(Size size) {
+            for (Edge edge : Edge.values()) {
+                sizes.put(edge, size);
+            }
             return this;
         }
 
         /**
-         * Builds the configured padding. If no edges were set, the padding is
-         * applied to all four edges.
+         * Sets the same size on the left and right edges.
+         *
+         * @param size
+         *            the padding size
+         * @return this builder
+         */
+        public Builder withHorizontal(Size size) {
+            sizes.put(Edge.LEFT, size);
+            sizes.put(Edge.RIGHT, size);
+            return this;
+        }
+
+        /**
+         * Sets the same size on the top and bottom edges.
+         *
+         * @param size
+         *            the padding size
+         * @return this builder
+         */
+        public Builder withVertical(Size size) {
+            sizes.put(Edge.TOP, size);
+            sizes.put(Edge.BOTTOM, size);
+            return this;
+        }
+
+        /**
+         * Sets the padding size for the top edge.
+         *
+         * @param size
+         *            the padding size
+         * @return this builder
+         */
+        public Builder withTop(Size size) {
+            sizes.put(Edge.TOP, size);
+            return this;
+        }
+
+        /**
+         * Sets the padding size for the right edge.
+         *
+         * @param size
+         *            the padding size
+         * @return this builder
+         */
+        public Builder withRight(Size size) {
+            sizes.put(Edge.RIGHT, size);
+            return this;
+        }
+
+        /**
+         * Sets the padding size for the bottom edge.
+         *
+         * @param size
+         *            the padding size
+         * @return this builder
+         */
+        public Builder withBottom(Size size) {
+            sizes.put(Edge.BOTTOM, size);
+            return this;
+        }
+
+        /**
+         * Sets the padding size for the left edge.
+         *
+         * @param size
+         *            the padding size
+         * @return this builder
+         */
+        public Builder withLeft(Size size) {
+            sizes.put(Edge.LEFT, size);
+            return this;
+        }
+
+        /**
+         * Builds the configured padding.
          *
          * @return the configured padding
          */
         public Padding build() {
-            Set<Edge> resolvedEdges = edges.isEmpty()
-                    ? EnumSet.allOf(Edge.class)
-                    : edges;
-            return new Padding(resolvedEdges, size);
+            return new Padding(sizes);
+        }
+    }
+
+    private static void applyEdge(Style style, Edge edge, String value) {
+        switch (edge) {
+        case TOP -> style.setPaddingTop(value);
+        case RIGHT -> style.setPaddingRight(value);
+        case BOTTOM -> style.setPaddingBottom(value);
+        case LEFT -> style.setPaddingLeft(value);
         }
     }
 
     @Override
     protected void applyTo(Component component) {
-        if (edges.contains(Edge.LEFT)) {
-            component.getStyle().setPaddingLeft(size);
-        }
-        if (edges.contains(Edge.TOP)) {
-            component.getStyle().setPaddingTop(size);
-        }
-        if (edges.contains(Edge.RIGHT)) {
-            component.getStyle().setPaddingRight(size);
-        }
-        if (edges.contains(Edge.BOTTOM)) {
-            component.getStyle().setPaddingBottom(size);
-        }
+        Style style = component.getStyle();
+        sizes.forEach(
+                (edge, size) -> applyEdge(style, edge, size.toCssValue()));
     }
 
     @Override
     protected void removeFrom(Component component) {
-        if (edges.contains(Edge.LEFT)) {
-            component.getStyle().setPaddingLeft(null);
-        }
-        if (edges.contains(Edge.TOP)) {
-            component.getStyle().setPaddingTop(null);
-        }
-        if (edges.contains(Edge.RIGHT)) {
-            component.getStyle().setPaddingRight(null);
-        }
-        if (edges.contains(Edge.BOTTOM)) {
-            component.getStyle().setPaddingBottom(null);
-        }
+        Style style = component.getStyle();
+        sizes.keySet().forEach(edge -> applyEdge(style, edge, null));
     }
 }
